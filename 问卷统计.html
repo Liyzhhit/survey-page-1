@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>政府采购项目统计问卷</title>
+    <style>
+        body {
+            font-family: "微软雅黑", sans-serif;
+            max-width: 1200px;
+            margin: 20px auto;
+            padding: 0 20px;
+            line-height: 1.6;
+        }
+        .container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+        }
+        .survey-section, .stats-section {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .question-group {
+            margin-bottom: 25px;
+            padding: 15px;
+            background: white;
+            border-radius: 4px;
+        }
+        .radio-group {
+            display: flex;
+            gap: 15px;
+            margin-top: 8px;
+        }
+        .radio-option {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        button {
+            padding: 10px 20px;
+            background: #007bff;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-top: 20px;
+        }
+        button:hover {
+            background: #0056b3;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #dee2e6;
+        }
+        th {
+            background: #e9ecef;
+        }
+        .percentage {
+            color: #28a745;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <h1>政府采购项目统计问卷</h1>
+    
+    <div class="container">
+        <!-- 问卷录入区域 -->
+        <section class="survey-section">
+            <h2>问卷填写</h2>
+            <form id="surveyForm">
+                <!-- 动态生成问卷问题 -->
+                <script>
+                    const questions = [
+                        {id:1, desc:"本月新增项目数量？"},
+                        {id:2, desc:"本月项目预算总额？"},
+                        {id:3, desc:"本月主要领域政府采购项目数量占比？"},
+                        {id:4, desc:"本月项目平均执行周期？"},
+                        {id:5, desc:"本月项目流标/废标率？"},
+                        {id:6, desc:"本月项目电子化占比？"},
+                        {id:7, desc:"本月项目代理服务费收入变化率？"},
+                        {id:8, desc:"本月中标金额规模？"},
+                        {id:9, desc:"本月代理服务费占中标金额的比例变化？"},
+                        {id:10, desc:"本月项目平均投标人数？"},
+                        {id:11, desc:"本月项目中小企业成功中标比例？"},
+                        {id:12, desc:"本月新增招标代理资质企业数？"},
+                        {id:14, desc:"本月中专职人员数量变动？"},
+                        {id:15, desc:"对未来1个月订单预期？"},
+                        {id:16, desc:"新政新策（评定分离、优化营商环境）对业务影响？"}
+                    ];
+
+                    questions.forEach(q => {
+                        document.getElementById('surveyForm').innerHTML += `
+                            <div class="question-group">
+                                <h3>${q.id}. ${q.desc}</h3>
+                                <div class="radio-group">
+                                    <label class="radio-option">
+                                        <input type="radio" name="q${q.id}" value="A" required>
+                                        A.与上个月相同
+                                    </label>
+                                    <label class="radio-option">
+                                        <input type="radio" name="q${q.id}" value="B">
+                                        B.比上个月高
+                                    </label>
+                                    <label class="radio-option">
+                                        <input type="radio" name="q${q.id}" value="C">
+                                        C.比上个月低
+                                    </label>
+                                </div>
+                            </div>
+                        `;
+                    });
+
+                    document.getElementById('surveyForm').innerHTML += `
+                        <button type="submit">提交统计</button>
+                    `;
+                </script>
+            </form>
+        </section>
+
+        <!-- 统计结果区域 -->
+        <section class="stats-section">
+            <h2>统计结果</h2>
+            <div id="statsSummary">
+                <p>提交数据后将显示统计结果（当前提交次数：<span id="totalSubmissions">0</span>）</p>
+                <table id="statsTable">
+                    <thead>
+                        <tr>
+                            <th>问题编号</th>
+                            <th>选项A（相同）</th>
+                            <th>选项B（升高）</th>
+                            <th>选项C（降低）</th>
+                        </tr>
+                    </thead>
+                    <tbody id="statsBody">
+                        <!-- 动态生成统计行 -->
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        let submissions = [];
+        const statsBody = document.getElementById('statsBody');
+        const totalSubmissionsEl = document.getElementById('totalSubmissions');
+
+        // 初始化统计表格
+        questions.forEach(q => {
+            statsBody.innerHTML += `
+                <tr data-qid="${q.id}">
+                    <td>${q.id}. ${q.desc}</td>
+                    <td class="count-a">0</td>
+                    <td class="count-b">0</td>
+                    <td class="count-c">0</td>
+                    <td class="percentage-a">0%</td>
+                    <td class="percentage-b">0%</td>
+                    <td class="percentage-c">0%</td>
+                </tr>
+            `;
+        });
+
+        // 表单提交处理
+        document.getElementById('surveyForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            
+            // 收集答案
+            const answers = {};
+            questions.forEach(q => {
+                const selected = document.querySelector(`input[name="q${q.id}"]:checked`);
+                if (!selected) {
+                    alert(`请回答问题 ${q.id}`);
+                    return;
+                }
+                answers[q.id] = selected.value;
+            });
+
+            // 保存提交记录
+            submissions.push(answers);
+            updateStatistics();
+            
+            // 清空表单
+            e.target.reset();
+        });
+
+        // 更新统计结果
+        function updateStatistics() {
+            totalSubmissionsEl.textContent = submissions.length;
+            
+            // 按问题统计选项数量
+            const questionStats = {};
+            questions.forEach(q => {
+                questionStats[q.id] = {A:0, B:0, C:0};
+            });
+
+            submissions.forEach(sub => {
+                questions.forEach(q => {
+                    questionStats[q.id][sub[`q${q.id}`]]++;
+                });
+            });
+
+            // 更新表格显示
+            questions.forEach(q => {
+                const stats = questionStats[q.id];
+                const total = submissions.length;
+                const row = document.querySelector(`tr[data-qid="${q.id}"]`);
+                
+                row.querySelector('.count-a').textContent = stats.A;
+                row.querySelector('.count-b').textContent = stats.B;
+                row.querySelector('.count-c').textContent = stats.C;
+                
+                row.querySelector('.percentage-a').textContent = 
+                    total > 0 ? `${((stats.A / total) * 100).toFixed(1)}%` : '0%';
+                row.querySelector('.percentage-b').textContent = 
+                    total > 0 ? `${((stats.B / total) * 100).toFixed(1)}%` : '0%';
+                row.querySelector('.percentage-c').textContent = 
+                    total > 0 ? `${((stats.C / total) * 100).toFixed(1)}%` : '0%';
+            });
+        }
+    </script>
+</body>
+</html>
